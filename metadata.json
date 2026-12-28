@@ -1,0 +1,6 @@
+{
+  "name": "Provia",
+  "description": "Profession-based social networking app connecting Students, Business owners, and Farmers in isolated communities. Connect. Learn. Grow.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

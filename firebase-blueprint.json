@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private authenticated user document holding immutable profession anchor, private mobile number, and privacy settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Full name" },
+        "mobileNumber": { "type": "string", "description": "Private verified mobile number" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"], "description": "Immutable profession network identifier" },
+        "subcategory": { "type": "string", "description": "Selected profession subcategory" },
+        "bio": { "type": "string" },
+        "location": { "type": "string" },
+        "onboardingCompleted": { "type": "boolean" },
+        "phoneVerified": { "type": "boolean" },
+        "publicProfile": { "type": "boolean" },
+        "allowMessageRequests": { "type": "boolean" },
+        "showLocation": { "type": "boolean" },
+        "spamProtection": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "profession", "subcategory", "onboardingCompleted", "phoneVerified", "publicProfile", "allowMessageRequests", "showLocation", "spamProtection", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Profession-scoped professional profile visible only to users in the same profession. Contains no phone/email PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "fullName": { "type": "string" },
+        "subcategory": { "type": "string" },
+        "bio": { "type": "string" },
+        "location": { "type": "string" },
+        "skills": { "type": "array" },
+        "interests": { "type": "array" },
+        "achievements": { "type": "array" },
+        "avatarKey": { "type": "string" },
+        "coverKey": { "type": "string" },
+        "publicProfile": { "type": "boolean" },
+        "showLocation": { "type": "boolean" },
+        "allowMessageRequests": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "followersCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "postsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "profession", "fullName", "subcategory", "publicProfile", "showLocation", "allowMessageRequests", "verified", "followersCount", "followingCount", "postsCount", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Profession-isolated feed post supporting text, photo, video, reel, document, poll, and question formats.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorSubcategory": { "type": "string" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "postType": { "type": "string", "enum": ["TEXT", "PHOTO", "VIDEO", "REEL", "DOCUMENT", "POLL", "QUESTION"] },
+        "content": { "type": "string" },
+        "mediaLabel": { "type": "string" },
+        "documentName": { "type": "string" },
+        "location": { "type": "string" },
+        "communityId": { "type": "string" },
+        "communityName": { "type": "string" },
+        "pollOptions": { "type": "array" },
+        "pollVotes": { "type": "array" },
+        "tags": { "type": "array" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "sharesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorSubcategory", "profession", "postType", "content", "likesCount", "commentsCount", "sharesCount", "createdAt", "updatedAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Comment on a profession-scoped post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorSubcategory": { "type": "string" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorSubcategory", "profession", "text", "createdAt"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "Profession-specific group or community.",
+      "type": "object",
+      "properties": {
+        "creatorId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "location": { "type": "string" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "membersCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorId", "name", "description", "category", "profession", "membersCount", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Request-first 1:1 conversation strictly within the same profession.",
+      "type": "object",
+      "properties": {
+        "participantIds": { "type": "array" },
+        "requesterId": { "type": "string" },
+        "requesterName": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "receiverName": { "type": "string" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "status": { "type": "string", "enum": ["REQUESTED", "ACCEPTED", "DECLINED"] },
+        "starredBy": { "type": "array" },
+        "lastMessage": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantIds", "requesterId", "requesterName", "receiverId", "receiverName", "profession", "status", "starredBy", "lastMessage", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a conversation with denormalized participantIds.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "participantIds": { "type": "array" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "messageType": { "type": "string", "enum": ["TEXT", "PHOTO", "DOCUMENT"] },
+        "text": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "participantIds", "profession", "messageType", "text", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-scoped notification for likes, comments, follows, message requests, community invites, and mentions.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "actorId": { "type": "string" },
+        "actorName": { "type": "string" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "type": { "type": "string", "enum": ["LIKE", "COMMENT", "FOLLOW", "MESSAGE_REQUEST", "COMMUNITY_INVITE", "MENTION"] },
+        "message": { "type": "string" },
+        "targetId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "actorId", "actorName", "profession", "type", "message", "read", "createdAt"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "User or post safety report within the user's profession.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "profession": { "type": "string", "enum": ["STUDENT", "BUSINESS", "FARMER"] },
+        "targetType": { "type": "string", "enum": ["USER", "POST"] },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "profession", "targetType", "targetId", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserAccount", "description": "Private user account and profession anchor" },
+    "/users/{userId}/blocks/{blockedUid}": { "schema": "UserAccount", "description": "Blocked users list" },
+    "/users/{userId}/saved/{postId}": { "schema": "Post", "description": "Saved post bookmarks" },
+    "/users/{userId}/notifications/{notificationId}": { "schema": "AppNotification", "description": "User notifications" },
+    "/professions/{profession}/profiles/{userId}": { "schema": "PublicProfile", "description": "Profession-isolated profiles" },
+    "/professions/{profession}/follows/{followId}": { "schema": "PublicProfile", "description": "Profession-isolated follow graph" },
+    "/professions/{profession}/posts/{postId}": { "schema": "Post", "description": "Profession-isolated social posts" },
+    "/professions/{profession}/posts/{postId}/likes/{userId}": { "schema": "Post", "description": "Post likes" },
+    "/professions/{profession}/posts/{postId}/comments/{commentId}": { "schema": "Comment", "description": "Post comments" },
+    "/professions/{profession}/posts/{postId}/pollVotes/{userId}": { "schema": "Post", "description": "Poll votes" },
+    "/professions/{profession}/communities/{communityId}": { "schema": "Community", "description": "Profession-isolated communities" },
+    "/professions/{profession}/communities/{communityId}/members/{userId}": { "schema": "Community", "description": "Community members" },
+    "/professions/{profession}/conversations/{convId}": { "schema": "Conversation", "description": "Request-first conversations" },
+    "/professions/{profession}/conversations/{convId}/messages/{msgId}": { "schema": "ChatMessage", "description": "Conversation messages" },
+    "/professions/{profession}/reports/{reportId}": { "schema": "SafetyReport", "description": "Safety reports" }
+  }
+}

@@ -1,0 +1,465 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidProfession(p) {
+      return p in ['STUDENT', 'BUSINESS', 'FARMER'];
+    }
+
+    function isPastOrNow(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isBoundedStringList(data, key, maxItems) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxItems && (data[key].size() == 0 || data[key][0] is string));
+    }
+
+    function isBoundedIntList(data, key, maxItems) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxItems && (data[key].size() == 0 || data[key][0] is int));
+    }
+
+    // Authoritative backend profession isolation: reads the caller's immutable profession anchor.
+    function isSameProfession(profession) {
+      return isSignedIn() &&
+        isValidProfession(profession) &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.profession == profession;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserPrivate(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        isValidProfession(data.profession) &&
+        data.subcategory is string && data.subcategory.size() >= 1 && data.subcategory.size() <= 80 &&
+        isOptString(data, 'mobileNumber', 24) &&
+        isOptString(data, 'bio', 400) &&
+        isOptString(data, 'location', 80) &&
+        data.onboardingCompleted is bool &&
+        data.phoneVerified is bool &&
+        data.publicProfile is bool &&
+        data.allowMessageRequests is bool &&
+        data.showLocation is bool &&
+        data.spamProtection is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasOnly(['userId', 'profession', 'fullName', 'subcategory', 'bio', 'location', 'skills', 'interests', 'achievements', 'avatarKey', 'coverKey', 'publicProfile', 'showLocation', 'allowMessageRequests', 'verified', 'followersCount', 'followingCount', 'postsCount', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidProfession(data.profession) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+        data.subcategory is string && data.subcategory.size() >= 1 && data.subcategory.size() <= 80 &&
+        isOptString(data, 'bio', 400) &&
+        isOptString(data, 'location', 80) &&
+        isOptString(data, 'avatarKey', 64) &&
+        isOptString(data, 'coverKey', 64) &&
+        isBoundedStringList(data, 'skills', 12) &&
+        isBoundedStringList(data, 'interests', 12) &&
+        isBoundedStringList(data, 'achievements', 12) &&
+        data.publicProfile is bool &&
+        data.showLocation is bool &&
+        data.allowMessageRequests is bool &&
+        data.verified is bool &&
+        data.followersCount is int && data.followersCount >= 0 &&
+        data.followingCount is int && data.followingCount >= 0 &&
+        data.postsCount is int && data.postsCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasOnly(['authorId', 'authorName', 'authorSubcategory', 'profession', 'postType', 'content', 'mediaLabel', 'documentName', 'location', 'communityId', 'communityName', 'pollOptions', 'pollVotes', 'tags', 'likesCount', 'commentsCount', 'sharesCount', 'createdAt', 'updatedAt']) &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorSubcategory is string && data.authorSubcategory.size() >= 1 && data.authorSubcategory.size() <= 80 &&
+        isValidProfession(data.profession) &&
+        data.postType in ['TEXT', 'PHOTO', 'VIDEO', 'REEL', 'DOCUMENT', 'POLL', 'QUESTION'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 2000 &&
+        isOptString(data, 'mediaLabel', 120) &&
+        isOptString(data, 'documentName', 120) &&
+        isOptString(data, 'location', 80) &&
+        isOptString(data, 'communityId', 128) &&
+        isOptString(data, 'communityName', 100) &&
+        isBoundedStringList(data, 'pollOptions', 4) &&
+        isBoundedIntList(data, 'pollVotes', 4) &&
+        isBoundedStringList(data, 'tags', 6) &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.commentsCount is int && data.commentsCount >= 0 &&
+        data.sharesCount is int && data.sharesCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasOnly(['authorId', 'authorName', 'authorSubcategory', 'profession', 'text', 'createdAt']) &&
+        data.authorId is string && data.authorId == request.auth.uid &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorSubcategory is string && data.authorSubcategory.size() >= 1 && data.authorSubcategory.size() <= 80 &&
+        isValidProfession(data.profession) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCommunity(data) {
+      return data.keys().hasOnly(['creatorId', 'name', 'description', 'category', 'location', 'profession', 'membersCount', 'createdAt', 'updatedAt']) &&
+        data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+        data.name is string && data.name.size() >= 3 && data.name.size() <= 80 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 500 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        isOptString(data, 'location', 80) &&
+        isValidProfession(data.profession) &&
+        data.membersCount is int && data.membersCount >= 1 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasOnly(['participantIds', 'requesterId', 'requesterName', 'receiverId', 'receiverName', 'profession', 'status', 'starredBy', 'lastMessage', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+        data.participantIds is list && data.participantIds.size() == 2 &&
+        data.participantIds[0] is string && data.participantIds[1] is string &&
+        data.requesterId is string && data.requesterId in data.participantIds &&
+        data.receiverId is string && data.receiverId in data.participantIds &&
+        data.requesterId != data.receiverId &&
+        data.requesterName is string && data.requesterName.size() >= 1 && data.requesterName.size() <= 80 &&
+        data.receiverName is string && data.receiverName.size() >= 1 && data.receiverName.size() <= 80 &&
+        isValidProfession(data.profession) &&
+        data.status in ['REQUESTED', 'ACCEPTED', 'DECLINED'] &&
+        data.starredBy is list && data.starredBy.size() <= 2 &&
+        (data.starredBy.size() == 0 || data.starredBy[0] is string) &&
+        data.lastMessage is string && data.lastMessage.size() <= 500 &&
+        data.lastMessageAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasOnly(['senderId', 'senderName', 'participantIds', 'profession', 'messageType', 'text', 'attachmentName', 'createdAt']) &&
+        data.senderId is string && data.senderId == request.auth.uid &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.participantIds is list && data.participantIds.size() == 2 &&
+        request.auth.uid in data.participantIds &&
+        isValidProfession(data.profession) &&
+        data.messageType in ['TEXT', 'PHOTO', 'DOCUMENT'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        isOptString(data, 'attachmentName', 120) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasOnly(['recipientId', 'actorId', 'actorName', 'profession', 'type', 'message', 'targetId', 'read', 'createdAt']) &&
+        data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+        data.actorId is string && data.actorId.size() >= 1 && data.actorId.size() <= 128 &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80 &&
+        isValidProfession(data.profession) &&
+        data.type in ['LIKE', 'COMMENT', 'FOLLOW', 'MESSAGE_REQUEST', 'COMMUNITY_INVITE', 'MENTION'] &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 240 &&
+        isOptString(data, 'targetId', 128) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasOnly(['reporterId', 'profession', 'targetType', 'targetId', 'reason', 'details', 'createdAt']) &&
+        data.reporterId is string && data.reporterId == request.auth.uid &&
+        isValidProfession(data.profession) &&
+        data.targetType in ['USER', 'POST'] &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 100 &&
+        isOptString(data, 'details', 500) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- 1. Private User Account (Immutable Profession Anchor + PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        isValidUserPrivate(incoming()) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'profession', 'subcategory', 'onboardingCompleted', 'phoneVerified', 'publicProfile', 'allowMessageRequests', 'showLocation', 'spamProtection', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'mobileNumber', 'profession', 'subcategory', 'bio', 'location', 'onboardingCompleted', 'phoneVerified', 'publicProfile', 'allowMessageRequests', 'showLocation', 'spamProtection', 'createdAt', 'updatedAt']) &&
+        isPastOrNow(incoming().createdAt) &&
+        isPastOrNow(incoming().updatedAt);
+
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        isValidUserPrivate(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().profession == existing().profession &&
+        incoming().createdAt == existing().createdAt &&
+        isPastOrNow(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'mobileNumber', 'subcategory', 'bio', 'location', 'onboardingCompleted', 'phoneVerified', 'publicProfile', 'allowMessageRequests', 'showLocation', 'spamProtection', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Owner-only blocked users
+      match /blocks/{blockedUid} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(blockedUid) &&
+          request.auth.uid == userId &&
+          incoming().blockedUid == blockedUid &&
+          isOptString(incoming(), 'blockedName', 80) &&
+          isPastOrNow(incoming().createdAt);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(blockedUid) && request.auth.uid == userId;
+      }
+
+      // Owner-only saved bookmarks
+      match /saved/{postId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(postId) &&
+          request.auth.uid == userId &&
+          incoming().postId == postId &&
+          isValidProfession(incoming().profession) &&
+          isPastOrNow(incoming().createdAt);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(postId) && request.auth.uid == userId;
+      }
+
+      // Owner-read notifications (created by same-profession actors)
+      match /notifications/{notificationId} {
+        allow get, list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(notificationId) &&
+          isValidNotification(incoming()) &&
+          incoming().recipientId == userId &&
+          incoming().actorId == request.auth.uid &&
+          incoming().read == false &&
+          isSameProfession(incoming().profession) &&
+          isPastOrNow(incoming().createdAt);
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(notificationId) &&
+          request.auth.uid == userId &&
+          isValidNotification(incoming()) &&
+          incoming().recipientId == existing().recipientId &&
+          incoming().actorId == existing().actorId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(notificationId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- 2. Strict Profession-Partitioned Social Network ---
+    match /professions/{profession} {
+
+      // Profession-scoped professional profiles (NO phone/email PII)
+      match /profiles/{userId} {
+        allow get: if isValidId(userId) && isSameProfession(profession);
+        allow list: if isSameProfession(profession);
+
+        allow create: if isValidId(userId) && isSameProfession(profession) &&
+          request.auth.uid == userId &&
+          incoming().userId == request.auth.uid &&
+          incoming().profession == profession &&
+          incoming().verified == false &&
+          incoming().followersCount == 0 &&
+          incoming().followingCount == 0 &&
+          incoming().postsCount == 0 &&
+          isValidPublicProfile(incoming()) &&
+          isPastOrNow(incoming().createdAt) &&
+          isPastOrNow(incoming().updatedAt);
+
+        allow update: if isValidId(userId) && isSameProfession(profession) &&
+          isValidPublicProfile(incoming()) &&
+          incoming().userId == existing().userId &&
+          incoming().profession == existing().profession &&
+          incoming().verified == existing().verified &&
+          incoming().createdAt == existing().createdAt &&
+          isPastOrNow(incoming().updatedAt) &&
+          (
+            (request.auth.uid == userId &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'subcategory', 'bio', 'location', 'skills', 'interests', 'achievements', 'avatarKey', 'coverKey', 'publicProfile', 'showLocation', 'allowMessageRequests', 'postsCount', 'followingCount', 'updatedAt'])) ||
+            (request.auth.uid != userId &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(userId) && isSameProfession(profession) && request.auth.uid == userId;
+      }
+
+      // Profession-scoped follow relationships
+      match /follows/{followId} {
+        allow get: if isValidId(followId) && isSameProfession(profession);
+        allow list: if isSameProfession(profession);
+        allow create: if isValidId(followId) && isSameProfession(profession) &&
+          incoming().followerId == request.auth.uid &&
+          incoming().targetId is string && incoming().targetId.size() >= 1 && incoming().targetId.size() <= 128 &&
+          incoming().targetId != request.auth.uid &&
+          incoming().profession == profession &&
+          isPastOrNow(incoming().createdAt);
+        allow delete: if isValidId(followId) && isSameProfession(profession) && existing().followerId == request.auth.uid;
+      }
+
+      // Profession-scoped posts (Text, Photo, Video, Reel, Document, Poll, Question)
+      match /posts/{postId} {
+        allow get: if isValidId(postId) && isSameProfession(profession);
+        allow list: if isSameProfession(profession);
+
+        allow create: if isValidId(postId) && isSameProfession(profession) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().profession == profession &&
+          incoming().likesCount == 0 &&
+          incoming().commentsCount == 0 &&
+          incoming().sharesCount == 0 &&
+          isValidPost(incoming()) &&
+          isPastOrNow(incoming().createdAt) &&
+          isPastOrNow(incoming().updatedAt);
+
+        allow update: if isValidId(postId) && isSameProfession(profession) &&
+          isValidPost(incoming()) &&
+          incoming().authorId == existing().authorId &&
+          incoming().profession == existing().profession &&
+          incoming().createdAt == existing().createdAt &&
+          isPastOrNow(incoming().updatedAt) &&
+          (
+            (existing().authorId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['content', 'location', 'tags', 'likesCount', 'commentsCount', 'sharesCount', 'pollVotes', 'updatedAt'])) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'sharesCount', 'pollVotes', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(postId) && isSameProfession(profession) && existing().authorId == request.auth.uid;
+
+        match /likes/{userId} {
+          allow get, list: if isSameProfession(profession);
+          allow create: if isValidId(postId) && isValidId(userId) && isSameProfession(profession) &&
+            request.auth.uid == userId &&
+            incoming().userId == userId &&
+            incoming().profession == profession &&
+            isPastOrNow(incoming().createdAt);
+          allow delete: if isValidId(postId) && isValidId(userId) && isSameProfession(profession) && request.auth.uid == userId;
+        }
+
+        match /comments/{commentId} {
+          allow get, list: if isSameProfession(profession);
+          allow create: if isValidId(postId) && isValidId(commentId) && isSameProfession(profession) &&
+            isValidComment(incoming()) &&
+            incoming().profession == profession &&
+            isPastOrNow(incoming().createdAt);
+          allow delete: if isValidId(postId) && isValidId(commentId) && isSameProfession(profession) && existing().authorId == request.auth.uid;
+        }
+
+        match /pollVotes/{userId} {
+          allow get, list: if isSameProfession(profession);
+          allow create: if isValidId(postId) && isValidId(userId) && isSameProfession(profession) &&
+            request.auth.uid == userId &&
+            incoming().userId == userId &&
+            incoming().profession == profession &&
+            incoming().optionIndex is int && incoming().optionIndex >= 0 && incoming().optionIndex <= 3 &&
+            isPastOrNow(incoming().createdAt);
+        }
+      }
+
+      // Profession-scoped communities
+      match /communities/{communityId} {
+        allow get: if isValidId(communityId) && isSameProfession(profession);
+        allow list: if isSameProfession(profession);
+
+        allow create: if isValidId(communityId) && isSameProfession(profession) &&
+          incoming().creatorId == request.auth.uid &&
+          incoming().profession == profession &&
+          incoming().membersCount == 1 &&
+          isValidCommunity(incoming()) &&
+          isPastOrNow(incoming().createdAt) &&
+          isPastOrNow(incoming().updatedAt);
+
+        allow update: if isValidId(communityId) && isSameProfession(profession) &&
+          isValidCommunity(incoming()) &&
+          incoming().creatorId == existing().creatorId &&
+          incoming().profession == existing().profession &&
+          incoming().createdAt == existing().createdAt &&
+          isPastOrNow(incoming().updatedAt) &&
+          (
+            (existing().creatorId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'location', 'membersCount', 'updatedAt'])) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['membersCount', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(communityId) && isSameProfession(profession) && existing().creatorId == request.auth.uid;
+
+        match /members/{userId} {
+          allow get, list: if isSameProfession(profession);
+          allow create: if isValidId(communityId) && isValidId(userId) && isSameProfession(profession) &&
+            request.auth.uid == userId &&
+            incoming().userId == userId &&
+            incoming().profession == profession &&
+            incoming().role in ['ADMIN', 'MEMBER'] &&
+            isPastOrNow(incoming().joinedAt);
+          allow delete: if isValidId(communityId) && isValidId(userId) && isSameProfession(profession) && request.auth.uid == userId;
+        }
+      }
+
+      // Request-first profession-scoped conversations
+      match /conversations/{convId} {
+        allow get: if isValidId(convId) && isSameProfession(profession) && request.auth.uid in existing().participantIds;
+        allow list: if isSameProfession(profession) && request.auth.uid in resource.data.participantIds;
+
+        allow create: if isValidId(convId) && isSameProfession(profession) &&
+          incoming().profession == profession &&
+          incoming().requesterId == request.auth.uid &&
+          request.auth.uid in incoming().participantIds &&
+          incoming().status in ['REQUESTED', 'ACCEPTED'] &&
+          isValidConversation(incoming()) &&
+          isPastOrNow(incoming().createdAt) &&
+          isPastOrNow(incoming().updatedAt) &&
+          isPastOrNow(incoming().lastMessageAt);
+
+        allow update: if isValidId(convId) && isSameProfession(profession) &&
+          request.auth.uid in existing().participantIds &&
+          isValidConversation(incoming()) &&
+          incoming().participantIds == existing().participantIds &&
+          incoming().requesterId == existing().requesterId &&
+          incoming().receiverId == existing().receiverId &&
+          incoming().profession == existing().profession &&
+          incoming().createdAt == existing().createdAt &&
+          (incoming().status == existing().status || existing().receiverId == request.auth.uid) &&
+          isPastOrNow(incoming().updatedAt) &&
+          isPastOrNow(incoming().lastMessageAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'starredBy', 'lastMessage', 'lastMessageAt', 'updatedAt']);
+
+        match /messages/{msgId} {
+          allow get: if isValidId(convId) && isValidId(msgId) && isSameProfession(profession) && request.auth.uid in existing().participantIds;
+          allow list: if isSameProfession(profession) && request.auth.uid in resource.data.participantIds;
+          allow create: if isValidId(convId) && isValidId(msgId) && isSameProfession(profession) &&
+            incoming().senderId == request.auth.uid &&
+            request.auth.uid in incoming().participantIds &&
+            incoming().profession == profession &&
+            isValidMessage(incoming()) &&
+            isPastOrNow(incoming().createdAt);
+        }
+      }
+
+      // Profession-scoped safety reports (reporter-private read)
+      match /reports/{reportId} {
+        allow get: if isValidId(reportId) && isSameProfession(profession) && existing().reporterId == request.auth.uid;
+        allow list: if isSameProfession(profession) && resource.data.reporterId == request.auth.uid;
+        allow create: if isValidId(reportId) && isSameProfession(profession) &&
+          incoming().reporterId == request.auth.uid &&
+          incoming().profession == profession &&
+          isValidReport(incoming()) &&
+          isPastOrNow(incoming().createdAt);
+      }
+    }
+  }
+}

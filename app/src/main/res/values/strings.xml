@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Provia</string>
+    <string name="brand_wordmark">PROVIA</string>
+    <string name="tagline">Connect. Learn. Grow.</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_messages">Messages</string>
+    <string name="nav_profile">Profile</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="sign_out">Sign out</string>
+</resources>
