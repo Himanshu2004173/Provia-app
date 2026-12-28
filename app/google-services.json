@@ -1,28 +1,46 @@
 {
   "project_info": {
-    "project_number": "123456789012",
-    "project_id": "provia-dummy",
-    "storage_bucket": "provia-dummy.appspot.com"
+    "project_number": "857962679676",
+    "project_id": "gen-lang-client-0297514210",
+    "storage_bucket": "gen-lang-client-0297514210.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:123456789012:android:abcdef123456abcdef1234",
+        "mobilesdk_app_id": "1:857962679676:android:c3b6927b3ff955582328f9",
         "android_client_info": {
           "package_name": "com.aistudio.provia.xrkmpz"
         }
       },
       "oauth_client": [
         {
-          "client_id": "123456789012-dummy123456.apps.googleusercontent.com",
+          "client_id": "857962679676-3q24js27gjlsis0ap09j101nmhj45aj7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.provia.xrkmpz",
+            "certificate_hash": "efeeec297812419f733a9f9b36dd18c3c4a0161d"
+          }
+        },
+        {
+          "client_id": "857962679676-j3mk6q51n6sblv1vp3kduehgguuc09gt.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDummyKeyForBuildOnly123456789"
+          "current_key": "AIzaSyC0Cozg5dvZWhP1GNy3z9Q2o53M3yrkvkY"
         }
-      ]
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "857962679676-j3mk6q51n6sblv1vp3kduehgguuc09gt.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"
